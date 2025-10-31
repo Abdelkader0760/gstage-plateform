@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  # Base de données MySQL
+  database:
+    image: mysql:8.0
+    container_name: stage_platform_db
+    restart: always
+    environment:
+      MYSQL_DATABASE: gestion_stage
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_USER: stageuser
+      MYSQL_PASSWORD: stagepassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./database/gestion_stage_corrigee.sql:/docker-entrypoint-initdb.d/init.sql
+
+  # Backend Node.js
+  backend:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: stage_platform_backend
+    restart: always
+    environment:
+      DB_HOST: database
+      DB_USER: stageuser
+      DB_PASSWORD: stagepassword
+      DB_NAME: gestion_stage
+      JWT_SECRET: stage_platform_docker_secret_key
+    ports:
+      - "5000:5000"
+    depends_on:
+      - database
+    volumes:
+      - ./server:/app
+      - /app/node_modules
+
+  # Frontend React
+  frontend:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: stage_platform_frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_API_URL=http://localhost:5000/api
+    depends_on:
+      - backend
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+
+volumes:
+  db_data:
